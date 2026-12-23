@@ -6,6 +6,7 @@ const STARTED_STATE_KEY = "WIZ_SENSOR_STARTED";
 const CONTAINER_ID_STATE_KEY = "WIZ_SENSOR_CONTAINER_ID";
 const DEBUG_LOGS_STATE_KEY = "WIZ_SENSOR_DEBUG_LOGS";
 const GENERATE_SUPPORT_PACKAGE_STATE_KEY = "WIZ_SENSOR_GENERATE_SUPPORT_PACKAGE";
+const SUPPLY_CHAIN_GATEWAY_STATE_KEY = "WIZ_SENSOR_SUPPLY_CHAIN_GATEWAY";
 const SUCCESS_STATE_KEY = "WIZ_SENSOR_SUCCESS";
 const SKIPPED_STATE_KEY = "WIZ_SENSOR_SKIPPED";
 const DEFAULT_SENSOR_REGISTRY_URL = "wizio.azurecr.io";
@@ -238,6 +239,7 @@ function getInputs() {
   resolved.debugLogs = parseBooleanInput(getInput("debug-logs", "false"));
   resolved.generateSupportPackage = parseBooleanInput(getInput("generate-support-package", "false"));
   resolved.extraEnv = parseExtraEnv(getRawInput("extra-env"));
+  resolved.supplyChainGateway = parseBooleanInput(getInput("supply-chain-gateway", "true"));
   resolved.allowCustomRegistry = parseBooleanInput(getInput("allow-custom-registry", "false"));
   resolved.skipImageVerification = parseBooleanInput(getInput("skip-image-verification", "false"));
   resolved.sensorRegistryUrl = getTrimmedInput("sensor-registry-url", DEFAULT_SENSOR_REGISTRY_URL);
@@ -357,6 +359,10 @@ function buildDockerRunArgs(fullImage, inputs) {
     WIZ_CGROUP_LIMITS_AFTER_INIT: "true",
     WIZ_REGEX_POOL_BACKEND: "std",
     WIZ_SKIP_LD_OVERRIDES: "true",
+    WIZ_ENABLE_SUPPLY_CHAIN_GATEWAY: inputs.supplyChainGateway ? "true" : "false",
+    // The next step of the job can run npm immediately. Thus the sensor configures npm
+    // before it answers the readiness check, not in the background.
+    WIZ_SUPPLY_CHAIN_GATEWAY_SYNC_INSTALL: "true",
     ...collectPassthroughEnv(),
   };
 
@@ -582,6 +588,7 @@ async function runMain() {
   saveState(CONTAINER_ID_STATE_KEY, containerId);
   saveState(DEBUG_LOGS_STATE_KEY, debugLogsEnabled ? "true" : "false");
   saveState(GENERATE_SUPPORT_PACKAGE_STATE_KEY, inputs.generateSupportPackage ? "true" : "false");
+  saveState(SUPPLY_CHAIN_GATEWAY_STATE_KEY, inputs.supplyChainGateway ? "true" : "false");
 
   if (inputs.waitForReady) {
     await waitForSensorReady(containerId);
