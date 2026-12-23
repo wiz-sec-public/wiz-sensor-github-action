@@ -8,10 +8,12 @@ const STARTED_STATE_KEY = "WIZ_SENSOR_STARTED";
 const CONTAINER_ID_STATE_KEY = "WIZ_SENSOR_CONTAINER_ID";
 const DEBUG_LOGS_STATE_KEY = "WIZ_SENSOR_DEBUG_LOGS";
 const GENERATE_SUPPORT_PACKAGE_STATE_KEY = "WIZ_SENSOR_GENERATE_SUPPORT_PACKAGE";
+const SUPPLY_CHAIN_GATEWAY_STATE_KEY = "WIZ_SENSOR_SUPPLY_CHAIN_GATEWAY";
 const SUCCESS_STATE_KEY = "WIZ_SENSOR_SUCCESS";
 const SKIPPED_STATE_KEY = "WIZ_SENSOR_SKIPPED";
 const SENSOR_STOP_TIMEOUT_S = 30;
 const SENSOR_STORE_PATH = "/opt/wiz/sensor-store";
+const GATEWAY_STATE_FILENAME = "supply-chain-gateway.state";
 const SENSOR_LOG_FILE_PREFIX = "sensor.log";
 const SUPPORT_SCRIPT_URL = "https://downloads.wiz.io/sensor/sensor_support_linux.sh";
 const SUPPORT_PACKAGE_FILENAME = "support_package_linux.tar.gz";
@@ -33,6 +35,49 @@ function debugLog(message) {
 
 function emitWarning(message) {
   console.log(`::warning::${message}`);
+}
+
+function isSelfHostedRunner() {
+  return process.env.RUNNER_ENVIRONMENT === "self-hosted";
+}
+
+function hasSupplyChainGatewayState() {
+  try {
+    return fs.statSync(path.join(SENSOR_STORE_PATH, GATEWAY_STATE_FILENAME)).size > 0;
+  } catch (error) {
+    if (error && error.code === "ENOENT") {
+      return false;
+    }
+    return true;
+  }
+}
+
+async function cleanupSupplyChainGateway(containerId) {
+  debugLog(`Removing supply chain gateway configuration via sensor container ${containerId}`);
+  const result = await runCommand(
+    "docker",
+    [
+      "exec",
+      containerId,
+      "/usr/src/app/wiz-sensor",
+      "uninstall-supply-chain-gateway",
+    ],
+    { allowFailure: true },
+  );
+
+  if (result.code === 0) {
+    return;
+  }
+
+  // An older sensor image without the subcommand exits 2 and leaves no gateway state file.
+  if (result.code === 2 && !hasSupplyChainGatewayState()) {
+    debugLog("Sensor image does not support uninstall-supply-chain-gateway and left no state; skipping.");
+    return;
+  }
+
+  emitWarning(
+    `Failed to remove supply chain gateway configuration during post-step cleanup (exit code ${result.code})`,
+  );
 }
 
 async function runCommand(command, args, options = {}) {
@@ -275,6 +320,15 @@ async function runPost() {
 
   if (process.env[`STATE_${SUCCESS_STATE_KEY}`] === "true") {
     printSensorMarker();
+  }
+
+  // Persistent self-hosted runners outlive the job, so revert managed package-manager
+  // configs while the container is still running before stopping it.
+  if (
+    isSelfHostedRunner() &&
+    (process.env[`STATE_${SUPPLY_CHAIN_GATEWAY_STATE_KEY}`] === "true" || hasSupplyChainGatewayState())
+  ) {
+    await cleanupSupplyChainGateway(containerId);
   }
 
   debugLog(`Sending stop command to sensor container ${containerId}`);

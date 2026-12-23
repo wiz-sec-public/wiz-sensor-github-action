@@ -6,6 +6,7 @@ const STARTED_STATE_KEY = "WIZ_SENSOR_STARTED";
 const CONTAINER_ID_STATE_KEY = "WIZ_SENSOR_CONTAINER_ID";
 const DEBUG_LOGS_STATE_KEY = "WIZ_SENSOR_DEBUG_LOGS";
 const GENERATE_SUPPORT_PACKAGE_STATE_KEY = "WIZ_SENSOR_GENERATE_SUPPORT_PACKAGE";
+const SUPPLY_CHAIN_GATEWAY_STATE_KEY = "WIZ_SENSOR_SUPPLY_CHAIN_GATEWAY";
 const SUCCESS_STATE_KEY = "WIZ_SENSOR_SUCCESS";
 const SKIPPED_STATE_KEY = "WIZ_SENSOR_SKIPPED";
 const DEFAULT_SENSOR_REGISTRY_URL = "wizio.azurecr.io";
@@ -587,6 +588,7 @@ async function runMain() {
   saveState(CONTAINER_ID_STATE_KEY, containerId);
   saveState(DEBUG_LOGS_STATE_KEY, debugLogsEnabled ? "true" : "false");
   saveState(GENERATE_SUPPORT_PACKAGE_STATE_KEY, inputs.generateSupportPackage ? "true" : "false");
+  saveState(SUPPLY_CHAIN_GATEWAY_STATE_KEY, inputs.supplyChainGateway ? "true" : "false");
 
   if (inputs.waitForReady) {
     await waitForSensorReady(containerId);

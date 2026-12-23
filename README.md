@@ -52,7 +52,9 @@ supply chain gateway. The sensor writes a managed `~/.npmrc` for each login user
 on the runner, with a short-lived credential, before the action reports the
 sensor ready. Later steps that run `npm install` download packages through the
 gateway. A step that sets its own npm user config bypasses the managed file for
-the rest of the job, for example `setup-node` with `registry-url`. Set
+the rest of the job, for example `setup-node` with `registry-url`. On
+self-hosted runners (`allow-self-hosted: true`), the action's post step reverts
+the managed configuration before stopping the sensor container. Set
 `supply-chain-gateway: false` to leave npm unchanged.
 
 ## Generating a support package
